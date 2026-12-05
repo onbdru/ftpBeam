@@ -134,4 +134,44 @@ final class TransferEngineTests: XCTestCase {
         let copiedFile = destDir.appendingPathComponent("folder/sub/note.txt")
         XCTAssertEqual(try String(contentsOf: copiedFile, encoding: .utf8), "nested")
     }
+
+    func testStopAllAbortsRemainingFilesInBatch() async throws {
+        var requests: [TransferRequest] = []
+        let payload = Data(repeating: 0x5A, count: 16 * 1024)
+        for index in 0..<25 {
+            let srcFile = sourceDir.appendingPathComponent("item-\(index).bin")
+            try payload.write(to: srcFile)
+            let item = try await provider.stat(path: srcFile.path)
+            requests.append(TransferRequest(item: item, destinationDirectory: destDir.path))
+        }
+
+        let stopTriggered = OSAllocatedUnfairLock<Bool>(initialState: false)
+        let batchTask = Task {
+            await engine.enqueueBatch(
+                requests: requests,
+                source: provider,
+                destination: provider,
+                direction: .copy,
+                conflictResolver: { _ in ConflictResolution(action: .overwrite) },
+                onUpdate: { item in
+                    if item.status == .completed {
+                        let shouldTrigger = stopTriggered.withLock { already in
+                            if already { return false }
+                            already = true
+                            return true
+                        }
+                        if shouldTrigger {
+                            Task { await self.engine.stopAll() }
+                        }
+                    }
+                }
+            )
+        }
+
+        await batchTask.value
+
+        let copiedContents = try FileManager.default.contentsOfDirectory(atPath: destDir.path)
+        XCTAssertTrue(stopTriggered.withLock { $0 })
+        XCTAssertLessThan(copiedContents.count, requests.count)
+    }
 }

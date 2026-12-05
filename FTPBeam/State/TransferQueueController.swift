@@ -13,9 +13,14 @@ final class TransferQueueController {
 
     var items: [TransferItem] = []
     var pendingConflict: PendingConflict?
+    private(set) var activeBatchCount: Int = 0
+    private(set) var totalCompletedCount: Int = 0
 
     private let engine = TransferEngine()
     private let settings: AppSettings
+    private var batchTasks: [UUID: Task<Void, Never>] = [:]
+    private var lastProgressUpdateAt: [UUID: Date] = [:]
+    private let maxHistoryItems = 80
 
     init(settings: AppSettings) {
         self.settings = settings
@@ -25,8 +30,12 @@ final class TransferQueueController {
         items.filter { !$0.status.isTerminal }
     }
 
+    var completedItems: [TransferItem] {
+        items.filter { $0.status.isTerminal }
+    }
+
     var hasActiveTransfers: Bool {
-        !activeItems.isEmpty
+        activeBatchCount > 0 || !activeItems.isEmpty
     }
 
     var activeCount: Int {
@@ -83,10 +92,20 @@ final class TransferQueueController {
             direction = .copy
         }
 
+        if items.isEmpty && activeBatchCount == 0 {
+            totalCompletedCount = 0
+        }
+
         let requests = sourceItems.map { TransferRequest(item: $0, destinationDirectory: destinationDir) }
         let filePolicy = settings.fileConflictPolicy
         let folderPolicy = settings.folderConflictPolicy
-        Task { [weak self] in
+        let batchID = UUID()
+        activeBatchCount += 1
+
+        let task = Task { [weak self] in
+            defer {
+                self?.finishBatch(id: batchID)
+            }
             guard let self else { return }
             await self.engine.enqueueBatch(
                 requests: requests,
@@ -105,9 +124,12 @@ final class TransferQueueController {
                     }
                 }
             )
-            self.handleBatchFinished()
+            if !Task.isCancelled {
+                self.handleBatchFinished()
+            }
             await onComplete()
         }
+        batchTasks[batchID] = task
     }
 
     func enqueueFinderURLs(
@@ -119,18 +141,28 @@ final class TransferQueueController {
         let destinationDir = destinationPane.mode.currentPath
         guard !destinationDir.isEmpty else { return }
 
+        if items.isEmpty && activeBatchCount == 0 {
+            totalCompletedCount = 0
+        }
+
         let localProvider = LocalFileSystemProvider()
         let direction: TransferDirection = destinationPane.mode.isRemote ? .upload : .copy
+        let batchID = UUID()
+        activeBatchCount += 1
 
-        Task { [weak self] in
+        let task = Task { [weak self] in
+            defer {
+                self?.finishBatch(id: batchID)
+            }
             guard let self else { return }
             var requests: [TransferRequest] = []
             for url in urls {
+                if Task.isCancelled { break }
                 if let item = try? await localProvider.stat(path: url.path) {
                     requests.append(TransferRequest(item: item, destinationDirectory: destinationDir))
                 }
             }
-            guard !requests.isEmpty else { return }
+            guard !requests.isEmpty, !Task.isCancelled else { return }
 
             let filePolicy = settings.fileConflictPolicy
             let folderPolicy = settings.folderConflictPolicy
@@ -151,8 +183,17 @@ final class TransferQueueController {
                     }
                 }
             )
-            self.handleBatchFinished()
+            if !Task.isCancelled {
+                self.handleBatchFinished()
+            }
             await onComplete()
+        }
+        batchTasks[batchID] = task
+    }
+
+    private func finishBatch(id: UUID) {
+        if batchTasks.removeValue(forKey: id) != nil {
+            activeBatchCount = max(0, activeBatchCount - 1)
         }
     }
 
@@ -166,6 +207,7 @@ final class TransferQueueController {
     }
 
     func cancelItem(id: UUID) {
+        lastProgressUpdateAt.removeValue(forKey: id)
         Task {
             await engine.cancel(id: id)
         }
@@ -177,9 +219,21 @@ final class TransferQueueController {
     }
 
     func stopAll() {
+        for task in batchTasks.values {
+            task.cancel()
+        }
+        batchTasks.removeAll()
+        activeBatchCount = 0
+        lastProgressUpdateAt.removeAll()
+
+        if pendingConflict != nil {
+            resolveConflict(with: ConflictResolution(action: .skip, applyToAll: true))
+        }
+
         Task {
             await engine.stopAll()
         }
+
         for idx in items.indices where !items[idx].status.isTerminal {
             items[idx].status = .cancelled
             items[idx].bytesPerSecond = 0
@@ -189,6 +243,7 @@ final class TransferQueueController {
 
     func clearFinished() {
         items.removeAll { $0.status.isTerminal }
+        totalCompletedCount = 0
     }
 
     func resolveConflict(with resolution: ConflictResolution) {
@@ -205,9 +260,39 @@ final class TransferQueueController {
 
     private func upsert(_ item: TransferItem) {
         if let index = items.firstIndex(where: { $0.id == item.id }) {
+            if item.status == .inProgress {
+                let now = Date()
+                if let last = lastProgressUpdateAt[item.id], now.timeIntervalSince(last) < 0.1 {
+                    return
+                }
+                lastProgressUpdateAt[item.id] = now
+            } else if item.status.isTerminal {
+                lastProgressUpdateAt.removeValue(forKey: item.id)
+                if items[index].status != .completed && item.status == .completed {
+                    totalCompletedCount += 1
+                }
+            }
             items[index] = item
         } else {
+            if item.status == .inProgress {
+                lastProgressUpdateAt[item.id] = Date()
+            } else if item.status == .completed {
+                totalCompletedCount += 1
+            }
             items.insert(item, at: 0)
+        }
+
+        if item.status.isTerminal {
+            trimTerminalHistoryIfNeeded()
+        }
+    }
+
+    private func trimTerminalHistoryIfNeeded() {
+        var terminalSeen = 0
+        items.removeAll { entry in
+            guard entry.status.isTerminal else { return false }
+            terminalSeen += 1
+            return terminalSeen > maxHistoryItems
         }
     }
 }

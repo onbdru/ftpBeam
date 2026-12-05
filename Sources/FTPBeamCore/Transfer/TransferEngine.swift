@@ -13,6 +13,7 @@ public struct TransferRequest: Sendable {
 public actor TransferEngine {
     private var activeTasks: [UUID: Task<Void, Never>] = [:]
     private var cancelledIDs: Set<UUID> = []
+    private var stopGeneration: UInt64 = 0
 
     public init() {}
 
@@ -26,11 +27,12 @@ public actor TransferEngine {
         conflictResolver: @escaping ConflictResolver,
         onUpdate: @escaping @Sendable (TransferItem) -> Void
     ) async {
+        let batchGeneration = stopGeneration
         var batchApplyAllAction: ConflictAction?
 
         // Flatten directory entries into concrete transfer units while creating target folders
         for request in requests {
-            if Task.isCancelled { break }
+            if Task.isCancelled || stopGeneration != batchGeneration { break }
             await transferEntry(
                 item: request.item,
                 destinationDirectory: request.destinationDirectory,
@@ -39,6 +41,7 @@ public actor TransferEngine {
                 direction: direction,
                 fileConflictPolicy: fileConflictPolicy,
                 folderConflictPolicy: folderConflictPolicy,
+                batchGeneration: batchGeneration,
                 batchApplyAllAction: &batchApplyAllAction,
                 conflictResolver: conflictResolver,
                 onUpdate: onUpdate
@@ -53,6 +56,7 @@ public actor TransferEngine {
     }
 
     public func stopAll() {
+        stopGeneration &+= 1
         for (id, task) in activeTasks {
             cancelledIDs.insert(id)
             task.cancel()
@@ -68,10 +72,12 @@ public actor TransferEngine {
         direction: TransferDirection,
         fileConflictPolicy: FileConflictPolicy,
         folderConflictPolicy: FolderConflictPolicy,
+        batchGeneration: UInt64,
         batchApplyAllAction: inout ConflictAction?,
         conflictResolver: @escaping ConflictResolver,
         onUpdate: @escaping @Sendable (TransferItem) -> Void
     ) async {
+        if Task.isCancelled || stopGeneration != batchGeneration { return }
         var targetPath = RemotePathUtilities.joining(destinationDirectory, item.name)
 
         if item.isDirectory {
@@ -213,7 +219,7 @@ public actor TransferEngine {
             }
 
             for child in children {
-                if Task.isCancelled { break }
+                if Task.isCancelled || stopGeneration != batchGeneration { break }
                 await transferEntry(
                     item: child,
                     destinationDirectory: targetPath,
@@ -222,6 +228,7 @@ public actor TransferEngine {
                     direction: direction,
                     fileConflictPolicy: fileConflictPolicy,
                     folderConflictPolicy: folderConflictPolicy,
+                    batchGeneration: batchGeneration,
                     batchApplyAllAction: &batchApplyAllAction,
                     conflictResolver: conflictResolver,
                     onUpdate: onUpdate
@@ -308,6 +315,8 @@ public actor TransferEngine {
                 finalPath = RemotePathUtilities.joining(destinationDirectory, candidateName)
             }
         }
+
+        if Task.isCancelled || stopGeneration != batchGeneration { return }
 
         let transferID = UUID()
         var currentItem = TransferItem(

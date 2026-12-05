@@ -49,6 +49,22 @@
         }
       }
     },
+    "Active": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Active"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Активные"
+          }
+        }
+      }
+    },
     "Add Bookmark": {
       "localizations": {
         "en": {
@@ -1229,6 +1245,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Скрыть скрытые файлы (⇧⌘.)"
+          }
+        }
+      }
+    },
+    "History": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "History"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "История"
           }
         }
       }
@@ -2589,6 +2621,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Очередь передачи"
+          }
+        }
+      }
+    },
+    "Transferring...": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transferring..."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Передача..."
           }
         }
       }
