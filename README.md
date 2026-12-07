@@ -1,6 +1,24 @@
 # FTP Beam
 
-Легкий, быстрый и бесплатный двухпанельный FTP/SFTP-менеджер для macOS (минималистичный аналог Transmit без облачных интеграций и лишнего визуального шума).
+[![Latest Release](https://img.shields.io/github/v/release/onbdru/ftpBeam?style=flat-square&color=007aff)](https://github.com/onbdru/ftpBeam/releases/latest)
+[![Platform](https://img.shields.io/badge/macOS-14.0%2B%20(arm64)-11161f?style=flat-square)](https://ftpbeam.onbd.ru/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-22c55e?style=flat-square)](LICENSE)
+[![Website](https://img.shields.io/badge/Website-ftpbeam.onbd.ru-007aff?style=flat-square)](https://ftpbeam.onbd.ru/)
+
+Лёгкий, быстрый и бесплатный двухпанельный **FTP, FTPS и SFTP-менеджер для macOS** на чистом Swift (без Electron) — минималистичный нативный аналог Transmit без облачной привязки и лишнего визуального шума.
+
+🌐 **Сайт проекта:** [ftpbeam.onbd.ru](https://ftpbeam.onbd.ru/) · 📦 **Скачать:** [GitHub Releases (.dmg)](https://github.com/onbdru/ftpBeam/releases/latest)
+
+![FTP Beam — двухпанельный FTP/SFTP-менеджер для macOS](docs/assets/screenshot.png)
+
+## Быстрая установка (Installation / Quick Start)
+
+1. Скачайте свежий `.dmg` со страницы [GitHub Releases](https://github.com/onbdru/ftpBeam/releases/latest) и перетащите **FTP Beam.app** в `/Applications`.
+2. При первом запуске снимите карантин Gatekeeper (приложение подписывается ad-hoc без платного Apple Developer ID):
+
+```bash
+xattr -cr "/Applications/FTP Beam.app"
+```
 
 ---
 
@@ -176,3 +194,19 @@ xcodebuild -project FTPBeam.xcodeproj -scheme FTPBeam -configuration Release -de
 - [x] **Этап 3 (Трансфер и Drag & Drop):** Очередь загрузок с Popover-панелью, окно конфликтов, Drag & Drop между панелями и из Finder.
 - [x] **Этап 4 (Фичи и настройки):** Рекурсивный `CHMOD`, слежение за редактируемыми файлами, ZIP на сервере, окно настроек и синхронизация по WebDAV.
 - [x] **Этап 5 (Релиз):** Настройка GitHub Actions для автоматической сборки `.dmg` и дополнение `README.md` инструкцией по первому запуску (обход Gatekeeper).
+
+---
+
+## 8. Contributing & Support
+
+Будем рады баг-репортам, идеям и Pull Request'ам:
+- Открыть задачу или предложить улучшение: [GitHub Issues](https://github.com/onbdru/ftpBeam/issues)
+- Правила участия и локальная сборка: [CONTRIBUTING.md](CONTRIBUTING.md)
+- Кодекс поведения: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
+- Политика безопасности: [SECURITY.md](SECURITY.md)
+
+---
+
+## 9. License
+
+Проект распространяется под лицензией **MIT** — подробности в файле [LICENSE](LICENSE).
