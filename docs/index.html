@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="color-scheme" content="light dark">
+	<script>
+		try {
+			const saved = localStorage.getItem('color-scheme');
+			if (saved === 'light' || saved === 'dark') {
+				document.querySelector('meta[name="color-scheme"]').content = saved;
+			}
+		} catch { }
+	</script>
+	<title>FTP Beam — Fast, Native FTP &amp; SFTP for macOS</title>
+	<meta name="description"
+		content="Lightweight dual-pane FTP, FTPS, and SFTP file manager for macOS built in pure Swift. Citadel SFTP, libcurl FTP/FTPS, live editor sync, and macOS Keychain.">
+	<link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+	<link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+	<header class="site-header">
+		<div class="container header-inner">
+			<a class="brand" href="#top">
+				<img src="assets/icon.svg" alt="" width="28" height="28">
+				<span>FTP Beam</span>
+			</a>
+
+			<nav class="nav-links" aria-label="Primary">
+				<a href="#features" data-i18n="nav.features">Features</a>
+				<a href="#quickstart" data-i18n="nav.quickstart">Quick Start</a>
+				<a href="#shortcuts" data-i18n="nav.shortcuts">Shortcuts</a>
+				<a href="https://github.com/onbdru/ftpBeam" target="_blank" rel="noopener">GitHub</a>
+			</nav>
+
+			<div class="header-actions">
+				<button type="button" id="lang-toggle" class="icon-btn" aria-label="Switch language">RU</button>
+				<button type="button" id="theme-toggle" class="icon-btn" aria-label="Switch color theme" aria-pressed="false">
+					<span class="theme-icon-moon" aria-hidden="true">☾</span>
+					<span class="theme-icon-sun" aria-hidden="true">☀</span>
+				</button>
+			</div>
+		</div>
+	</header>
+
+	<main id="top">
+		<section class="hero">
+			<div class="container">
+				<div class="hero-badge">
+					<span class="hero-dot" aria-hidden="true"></span>
+					<span data-i18n="hero.badge">macOS 14.0+ · Apple Silicon (arm64) · Open Source</span>
+				</div>
+
+				<h1 data-i18n="hero.title">Fast, native FTP &amp; SFTP for macOS.</h1>
+				<p class="hero-subtitle" data-i18n="hero.subtitle">
+					A lightweight dual-pane file manager built in pure Swift. Citadel SFTP, libcurl FTP/FTPS, external editor
+					auto-upload, and macOS Keychain — with zero Electron bloat.
+				</p>
+
+				<div class="hero-cta">
+					<a id="download-btn" class="btn btn-primary" href="https://github.com/onbdru/ftpBeam/releases/latest"
+						target="_blank" rel="noopener">
+						<span aria-hidden="true">↓</span>
+						<span data-i18n="hero.download">Download for macOS</span>
+					</a>
+					<a class="btn btn-secondary" href="https://github.com/onbdru/ftpBeam" target="_blank" rel="noopener"
+						data-i18n="hero.github">
+						View on GitHub
+					</a>
+				</div>
+
+				<p class="hero-meta">
+					<span id="release-meta" data-i18n="hero.meta">Free &amp; Open Source · arm64 .dmg</span>
+					· <a href="https://github.com/onbdru/ftpBeam/releases" target="_blank" rel="noopener">Releases</a>
+				</p>
+
+				<div class="showcase">
+					<div class="window-frame">
+						<div class="window-titlebar">
+							<div class="traffic-lights" aria-hidden="true">
+								<span class="tl-red"></span>
+								<span class="tl-yellow"></span>
+								<span class="tl-green"></span>
+							</div>
+							<div class="window-title">FTP Beam</div>
+							<div class="transfer-pill">
+								<span aria-hidden="true">⇅</span>
+								<span data-i18n="showcase.pill">24.8 MB/s · 2 files</span>
+							</div>
+						</div>
+
+						<div id="showcase-body" class="dual-pane">
+							<div class="pane">
+								<div class="pane-bar">
+									<span class="pane-chip">💻 Local</span>
+									<span class="pane-path">~/Projects/onbd-web</span>
+								</div>
+								<table class="file-list">
+									<thead>
+										<tr>
+											<th>Name</th>
+											<th>Size</th>
+											<th>CHMOD</th>
+										</tr>
+									</thead>
+									<tbody>
+										<tr>
+											<td><span class="file-name">📁 dist</span></td>
+											<td>—</td>
+											<td class="file-perm">755</td>
+										</tr>
+										<tr class="is-selected">
+											<td><span class="file-name">📄 index.html</span></td>
+											<td>14.2 KB</td>
+											<td class="file-perm">644</td>
+										</tr>
+										<tr>
+											<td><span class="file-name">🎨 styles.css</span></td>
+											<td>9.8 KB</td>
+											<td class="file-perm">644</td>
+										</tr>
+										<tr>
+											<td><span class="file-name">📦 release.zip</span></td>
+											<td>4.6 MB</td>
+											<td class="file-perm">644</td>
+										</tr>
+									</tbody>
+								</table>
+							</div>
+
+							<div class="pane">
+								<div class="pane-bar">
+									<span class="pane-chip">🔒 SFTP · prod.onbd.ru</span>
+									<span class="pane-path">/var/www/ftpbeam</span>
+								</div>
+								<table class="file-list">
+									<thead>
+										<tr>
+											<th>Name</th>
+											<th>Size</th>
+											<th>CHMOD</th>
+										</tr>
+									</thead>
+									<tbody>
+										<tr>
+											<td><span class="file-name">📁 assets</span></td>
+											<td>—</td>
+											<td class="file-perm">755</td>
+										</tr>
+										<tr>
+											<td><span class="file-name">📄 .htaccess</span></td>
+											<td>1.1 KB</td>
+											<td class="file-perm">644</td>
+										</tr>
+										<tr class="is-selected">
+											<td><span class="file-name">📄 index.html</span></td>
+											<td>14.2 KB</td>
+											<td class="file-perm">644</td>
+										</tr>
+										<tr>
+											<td><span class="file-name">⚙️ nginx.conf</span></td>
+											<td>2.4 KB</td>
+											<td class="file-perm">644</td>
+										</tr>
+									</tbody>
+								</table>
+							</div>
+						</div>
+					</div>
+					<p class="screenshot-note" data-i18n="showcase.note">
+						Interactive preview · Add real screenshots to docs/assets/screenshot.png anytime.
+					</p>
+				</div>
+
+				<div class="metrics">
+					<div class="metric">
+						<strong data-i18n="m.1.title">100% Native Swift</strong>
+						<span data-i18n="m.1.sub">SwiftUI + AppKit, zero Electron</span>
+					</div>
+					<div class="metric">
+						<strong data-i18n="m.2.title">SFTP · FTP · FTPS</strong>
+						<span data-i18n="m.2.sub">Citadel &amp; libcurl engines</span>
+					</div>
+					<div class="metric">
+						<strong data-i18n="m.3.title">Dual-Pane &amp; Finder</strong>
+						<span data-i18n="m.3.sub">Server ↔ Server &amp; Drag &amp; Drop</span>
+					</div>
+					<div class="metric">
+						<strong data-i18n="m.4.title">macOS Keychain</strong>
+						<span data-i18n="m.4.sub">TOFU host verification</span>
+					</div>
+				</div>
+			</div>
+		</section>
+
+		<section id="features" class="section">
+			<div class="container">
+				<div class="section-header">
+					<h2 data-i18n="features.title">Built for speed and clarity</h2>
+					<p data-i18n="features.sub">Everything you need for daily server work without cloud lock-in or visual noise.
+					</p>
+				</div>
+
+				<div class="bento-grid">
+					<article class="card">
+						<div class="card-icon" aria-hidden="true">⇄</div>
+						<h3 data-i18n="f1.title">SFTP, FTP &amp; FTPS</h3>
+						<p data-i18n="f1.desc">Connect via SFTP (password or SSH key + passphrase), plain FTP, or FTPS Explicit
+							&amp; Implicit TLS.</p>
+					</article>
+
+					<article class="card">
+						<div class="card-icon" aria-hidden="true">◫</div>
+						<h3 data-i18n="f2.title">Independent Dual Panes</h3>
+						<p data-i18n="f2.desc">Switch either pane between Bookmarks, Local FS, or Remote Server — including Server ↔
+							Server transfers and Finder drops.</p>
+					</article>
+
+					<article class="card">
+						<div class="card-icon" aria-hidden="true">🛡</div>
+						<h3 data-i18n="f3.title">TOFU Trust &amp; Keychain</h3>
+						<p data-i18n="f3.desc">Verify SSH host keys and self-signed TLS certificates on first connect. Secrets stay
+							strictly in macOS Keychain.</p>
+					</article>
+
+					<article class="card">
+						<div class="card-icon" aria-hidden="true">✎</div>
+						<h3 data-i18n="f4.title">Live External Editing</h3>
+						<p data-i18n="f4.desc">Open remote files in VS Code, Sublime, or TextEdit. Saving with Cmd + S automatically
+							uploads changes back.</p>
+					</article>
+
+					<article class="card">
+						<div class="card-icon" aria-hidden="true">📦</div>
+						<h3 data-i18n="f5.title">Queue, CHMOD &amp; ZIP</h3>
+						<p data-i18n="f5.desc">Live transfer queue with MB/s &amp; ETA, conflict modal, recursive CHMOD, and remote
+							ZIP/Extract over SSH.</p>
+					</article>
+
+					<article class="card">
+						<div class="card-icon" aria-hidden="true">☁</div>
+						<h3 data-i18n="f6.title">Manual WebDAV Sync</h3>
+						<p data-i18n="f6.desc">Back up bookmarks to Yandex.Disk or any WebDAV server on demand with conflict
+							resolution and JSON Export/Import.</p>
+					</article>
+				</div>
+			</div>
+		</section>
+
+		<section id="quickstart" class="section">
+			<div class="container">
+				<div class="section-header">
+					<h2 data-i18n="qs.title">First Launch (Gatekeeper)</h2>
+					<p data-i18n="qs.sub">
+						FTP Beam is free open-source software signed with an ad-hoc signature. After dragging FTP Beam.app into
+						Applications, clear the quarantine flag once:
+					</p>
+				</div>
+
+				<div class="quickstart-grid">
+					<div class="card">
+						<h3 data-i18n="qs.step1.title">Option 1 — Terminal (fastest)</h3>
+						<p data-i18n="qs.step1.desc">Run this command once after moving the app to /Applications:</p>
+						<div class="code-box">
+							<pre><code id="gatekeeper-cmd">xattr -cr "/Applications/FTP Beam.app"</code></pre>
+							<span class="copy">
+								<button type="button" class="copy-button" command="--copy" commandfor="gatekeeper-cmd"
+									aria-label="Copy Gatekeeper Terminal command">
+									<span class="icon-copy" aria-hidden="true">⧉</span>
+									<span class="icon-check" aria-hidden="true">✓</span>
+								</button>
+								<span class="tip" role="status"></span>
+							</span>
+						</div>
+					</div>
+
+					<div class="card">
+						<h3 data-i18n="qs.step2.title">Option 2 — System Settings</h3>
+						<p data-i18n="qs.step2.desc">
+							Try opening FTP Beam, then go to System Settings → Privacy &amp; Security → Security and click Open
+							Anyway.
+						</p>
+					</div>
+				</div>
+			</div>
+		</section>
+
+		<section id="shortcuts" class="section">
+			<div class="container">
+				<div class="section-header">
+					<h2 data-i18n="sc.title">Keyboard Shortcuts</h2>
+					<p data-i18n="sc.sub">Navigate and manage files without touching the mouse.</p>
+				</div>
+
+				<div class="shortcuts-grid">
+					<div class="shortcut-item"><span data-i18n="sc.1">Refresh active pane</span><kbd>⌘ R</kbd></div>
+					<div class="shortcut-item"><span data-i18n="sc.2">New folder</span><kbd>⌘ ⇧ N</kbd></div>
+					<div class="shortcut-item"><span data-i18n="sc.3">Toggle hidden files</span><kbd>⌘ ⇧ .</kbd></div>
+					<div class="shortcut-item"><span data-i18n="sc.4">Get Info / CHMOD</span><kbd>⌘ I</kbd></div>
+					<div class="shortcut-item"><span data-i18n="sc.5">Copy full path</span><kbd>⌘ ⌥ C</kbd></div>
+					<div class="shortcut-item"><span data-i18n="sc.6">Quick filter</span><kbd>⌘ F</kbd></div>
+					<div class="shortcut-item"><span data-i18n="sc.7">Delete selected</span><kbd>⌘ ⌫</kbd></div>
+					<div class="shortcut-item"><span data-i18n="sc.8">Open or rename</span><kbd>↵</kbd></div>
+					<div class="shortcut-item"><span data-i18n="sc.9">Preferences</span><kbd>⌘ ,</kbd></div>
+				</div>
+			</div>
+		</section>
+	</main>
+
+	<footer class="site-footer">
+		<div class="container footer-inner">
+			<span data-i18n="footer.left">FTP Beam · Native macOS FTP/SFTP client</span>
+			<div class="footer-links">
+				<a href="https://github.com/onbdru/ftpBeam" target="_blank" rel="noopener">GitHub</a>
+				<a href="https://github.com/onbdru/ftpBeam/releases" target="_blank" rel="noopener"
+					data-i18n="footer.releases">Releases</a>
+				<a href="https://github.com/onbdru/ftpBeam/blob/main/README.md" target="_blank" rel="noopener"
+					data-i18n="footer.readme">Documentation</a>
+				<a href="https://onbd.ru" target="_blank" rel="noopener">onbd.ru</a>
+			</div>
+		</div>
+	</footer>
+
+	<script src="app.js" defer></script>
+</body>
+
+</html>
