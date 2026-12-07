@@ -19,3 +19,4 @@ xcodebuild -project FTPBeam.xcodeproj -scheme FTPBeam -configuration Debug -dest
 - Add new user-facing strings to `FTPBeam/Resources/Localizable.xcstrings` for both `en` and `ru`.
 - Never commit credentials, passwords, or private keys.
 - Run `swift test` before opening a Pull Request.
+
