@@ -1,0 +1,16 @@
+# FTP Beam
+
+> Lightweight, free, open-source dual-pane FTP, FTPS, and SFTP file manager for macOS (Apple Silicon, macOS 14.0+), built in pure Swift without Electron.
+
+## Key Facts
+- **Platform:** macOS 14.0 (Sonoma) and newer, Apple Silicon (`arm64`)
+- **Protocols:** SFTP (`Citadel`), FTP, FTPS Explicit & Implicit (`libcurl`), WebDAV bookmark sync (`URLSession`)
+- **Security:** macOS Keychain for credentials, TOFU verification for SSH host keys & TLS certificates
+- **Features:** Independent dual panes (Bookmarks / Local FS / Remote Server, including Server-to-Server), Drag & Drop from Finder, live external editor auto-upload (`DispatchSource`), transfer queue with MB/s & ETA, recursive `CHMOD`, remote ZIP/Extract over SSH
+- **First Launch (Gatekeeper):** `xattr -cr "/Applications/FTP Beam.app"`
+
+## Links
+- [Website](https://ftpbeam.onbd.ru/)
+- [GitHub Repository](https://github.com/onbdru/ftpBeam)
+- [Latest Release (.dmg)](https://github.com/onbdru/ftpBeam/releases/latest)
+- [Documentation](https://github.com/onbdru/ftpBeam/blob/main/README.md)

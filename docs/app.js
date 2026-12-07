@@ -358,24 +358,4 @@
 	}
 
 	loadLatestRelease();
-
-	// --- 5. Use real screenshot if docs/assets/screenshot.png is added ---
-	const showcaseBody = document.getElementById('showcase-body');
-	if (showcaseBody) {
-		const probe = new Image();
-		probe.onload = () => {
-			probe.className = 'real-screenshot';
-			probe.alt = 'FTP Beam macOS application window';
-			const frame = showcaseBody.closest('.window-frame');
-			if (frame) {
-				frame.classList.add('has-screenshot');
-				frame.replaceChildren(probe);
-			} else {
-				showcaseBody.replaceChildren(probe);
-			}
-			const note = document.querySelector('.screenshot-note');
-			if (note) note.hidden = true;
-		};
-		probe.src = 'assets/screenshot.png';
-	}
 })();

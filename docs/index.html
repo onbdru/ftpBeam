@@ -16,8 +16,61 @@
 	<title>FTP Beam — Fast, Native FTP &amp; SFTP for macOS</title>
 	<meta name="description"
 		content="Lightweight dual-pane FTP, FTPS, and SFTP file manager for macOS built in pure Swift. Citadel SFTP, libcurl FTP/FTPS, live editor sync, and macOS Keychain.">
+	<meta name="robots" content="index, follow">
+	<link rel="canonical" href="https://ftpbeam.onbd.ru/">
+	<link rel="preconnect" href="https://api.github.com" crossorigin>
+
+	<!-- Open Graph -->
+	<meta property="og:type" content="website">
+	<meta property="og:site_name" content="FTP Beam">
+	<meta property="og:title" content="FTP Beam — Fast, Native FTP &amp; SFTP for macOS">
+	<meta property="og:description"
+		content="Lightweight dual-pane FTP, FTPS, and SFTP file manager for macOS built in pure Swift. Citadel SFTP, libcurl FTP/FTPS, live editor sync, and macOS Keychain.">
+	<meta property="og:url" content="https://ftpbeam.onbd.ru/">
+	<meta property="og:image" content="https://ftpbeam.onbd.ru/assets/screenshot.png">
+	<meta property="og:image:width" content="1232">
+	<meta property="og:image:height" content="812">
+	<meta property="og:image:alt" content="FTP Beam dual-pane macOS FTP and SFTP file manager window">
+	<meta property="og:locale" content="en_US">
+	<meta property="og:locale:alternate" content="ru_RU">
+
+	<!-- Twitter Card -->
+	<meta name="twitter:card" content="summary_large_image">
+	<meta name="twitter:title" content="FTP Beam — Fast, Native FTP &amp; SFTP for macOS">
+	<meta name="twitter:description"
+		content="Lightweight dual-pane FTP, FTPS, and SFTP file manager for macOS built in pure Swift.">
+	<meta name="twitter:image" content="https://ftpbeam.onbd.ru/assets/screenshot.png">
+	<meta name="twitter:image:alt" content="FTP Beam dual-pane macOS FTP and SFTP file manager window">
+
 	<link rel="icon" type="image/svg+xml" href="assets/icon.svg">
 	<link rel="stylesheet" href="styles.css">
+
+	<script type="application/ld+json">
+	{
+		"@context": "https://schema.org",
+		"@type": "SoftwareApplication",
+		"name": "FTP Beam",
+		"description": "Lightweight dual-pane FTP, FTPS, and SFTP file manager for macOS built in pure Swift.",
+		"url": "https://ftpbeam.onbd.ru/",
+		"downloadUrl": "https://github.com/onbdru/ftpBeam/releases/latest",
+		"screenshot": "https://ftpbeam.onbd.ru/assets/screenshot.png",
+		"operatingSystem": "macOS 14.0+",
+		"processorRequirements": "Apple Silicon (arm64)",
+		"applicationCategory": "DeveloperApplication",
+		"softwareVersion": "0.1.0",
+		"isAccessibleForFree": true,
+		"offers": {
+			"@type": "Offer",
+			"price": "0",
+			"priceCurrency": "USD"
+		},
+		"publisher": {
+			"@type": "Organization",
+			"name": "onbd.ru",
+			"url": "https://onbd.ru"
+		}
+	}
+	</script>
 </head>
 
 <body>
@@ -77,101 +130,17 @@
 				</p>
 
 				<div class="showcase">
-					<div class="window-frame">
-						<div class="window-titlebar">
-							<div class="traffic-lights" aria-hidden="true">
-								<span class="tl-red"></span>
-								<span class="tl-yellow"></span>
-								<span class="tl-green"></span>
-							</div>
-							<div class="window-title">FTP Beam</div>
-							<div class="transfer-pill">
-								<span aria-hidden="true">⇅</span>
-								<span data-i18n="showcase.pill">24.8 MB/s · 2 files</span>
-							</div>
-						</div>
-
-						<div id="showcase-body" class="dual-pane">
-							<div class="pane">
-								<div class="pane-bar">
-									<span class="pane-chip">💻 Local</span>
-									<span class="pane-path">~/Projects/onbd-web</span>
-								</div>
-								<table class="file-list">
-									<thead>
-										<tr>
-											<th>Name</th>
-											<th>Size</th>
-											<th>CHMOD</th>
-										</tr>
-									</thead>
-									<tbody>
-										<tr>
-											<td><span class="file-name">📁 dist</span></td>
-											<td>—</td>
-											<td class="file-perm">755</td>
-										</tr>
-										<tr class="is-selected">
-											<td><span class="file-name">📄 index.html</span></td>
-											<td>14.2 KB</td>
-											<td class="file-perm">644</td>
-										</tr>
-										<tr>
-											<td><span class="file-name">🎨 styles.css</span></td>
-											<td>9.8 KB</td>
-											<td class="file-perm">644</td>
-										</tr>
-										<tr>
-											<td><span class="file-name">📦 release.zip</span></td>
-											<td>4.6 MB</td>
-											<td class="file-perm">644</td>
-										</tr>
-									</tbody>
-								</table>
-							</div>
-
-							<div class="pane">
-								<div class="pane-bar">
-									<span class="pane-chip">🔒 SFTP · prod.onbd.ru</span>
-									<span class="pane-path">/var/www/ftpbeam</span>
-								</div>
-								<table class="file-list">
-									<thead>
-										<tr>
-											<th>Name</th>
-											<th>Size</th>
-											<th>CHMOD</th>
-										</tr>
-									</thead>
-									<tbody>
-										<tr>
-											<td><span class="file-name">📁 assets</span></td>
-											<td>—</td>
-											<td class="file-perm">755</td>
-										</tr>
-										<tr>
-											<td><span class="file-name">📄 .htaccess</span></td>
-											<td>1.1 KB</td>
-											<td class="file-perm">644</td>
-										</tr>
-										<tr class="is-selected">
-											<td><span class="file-name">📄 index.html</span></td>
-											<td>14.2 KB</td>
-											<td class="file-perm">644</td>
-										</tr>
-										<tr>
-											<td><span class="file-name">⚙️ nginx.conf</span></td>
-											<td>2.4 KB</td>
-											<td class="file-perm">644</td>
-										</tr>
-									</tbody>
-								</table>
-							</div>
-						</div>
+					<div class="window-frame has-screenshot">
+						<img
+							class="real-screenshot"
+							src="assets/screenshot.png"
+							alt="FTP Beam dual-pane macOS FTP and SFTP file manager window"
+							width="1232"
+							height="812"
+							loading="eager"
+							fetchpriority="high"
+						>
 					</div>
-					<p class="screenshot-note" data-i18n="showcase.note">
-						Interactive preview · Add real screenshots to docs/assets/screenshot.png anytime.
-					</p>
 				</div>
 
 				<div class="metrics">
