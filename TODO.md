@@ -45,6 +45,6 @@
 - [x] Проверить сборку и юнит-тесты
 
 ## Этап 5 — Релиз и CI/CD
-- [ ] Настроить GitHub Actions (`.github/workflows/release.yml`) для сборки `arm64` `.app` и упаковки `.dmg` в GitHub Releases
-- [ ] Дополнить `README.md` инструкцией по первому запуску и обходу Gatekeeper (`xattr -cr` / Настройки → Конфиденциальность)
-- [ ] Финальная проверка сборки и всех тестов
+- [x] Настроить GitHub Actions (`.github/workflows/release.yml`) для сборки `arm64` `.app` и упаковки `.dmg` в GitHub Releases
+- [x] Дополнить `README.md` инструкцией по первому запуску и обходу Gatekeeper (`xattr -cr` / Настройки → Конфиденциальность)
+- [x] Финальная проверка сборки и всех тестов
