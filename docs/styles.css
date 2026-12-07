@@ -463,7 +463,16 @@ a {
 .real-screenshot {
   display: block;
   width: 100%;
+  max-width: 980px;
+  margin-inline: auto;
   height: auto;
+}
+
+.window-frame.has-screenshot {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  overflow: visible;
 }
 
 .screenshot-note {

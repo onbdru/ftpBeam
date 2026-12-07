@@ -221,8 +221,7 @@
 			'hero.github': 'Открыть GitHub',
 			'hero.meta': 'Бесплатно и Open Source · arm64 .dmg',
 			'showcase.pill': '24.8 МБ/с · 2 файла',
-			'showcase.note':
-				'Интерактивное превью · Реальный скриншот можно положить в docs/assets/screenshot.png.',
+			'showcase.note': 'Интерактивное превью',
 			'm.1.title': 'Чистый Swift',
 			'm.1.sub': 'SwiftUI + AppKit, без Electron',
 			'm.2.title': 'SFTP · FTP · FTPS',
@@ -367,7 +366,15 @@
 		probe.onload = () => {
 			probe.className = 'real-screenshot';
 			probe.alt = 'FTP Beam macOS application window';
-			showcaseBody.replaceChildren(probe);
+			const frame = showcaseBody.closest('.window-frame');
+			if (frame) {
+				frame.classList.add('has-screenshot');
+				frame.replaceChildren(probe);
+			} else {
+				showcaseBody.replaceChildren(probe);
+			}
+			const note = document.querySelector('.screenshot-note');
+			if (note) note.hidden = true;
 		};
 		probe.src = 'assets/screenshot.png';
 	}
