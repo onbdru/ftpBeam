@@ -9,7 +9,10 @@
 
 🌐 **Сайт проекта:** [ftpbeam.onbd.ru](https://ftpbeam.onbd.ru/) · 📦 **Скачать:** [GitHub Releases (.dmg)](https://github.com/onbdru/ftpBeam/releases/latest)
 
-![FTP Beam — двухпанельный FTP/SFTP-менеджер для macOS](docs/assets/screenshot.png)
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/screenshot-light.png">
+  <img alt="FTP Beam — двухпанельный FTP/SFTP-менеджер для macOS" src="docs/assets/screenshot-dark.png">
+</picture>
 
 ## Быстрая установка (Installation / Quick Start)
 
