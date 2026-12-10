@@ -40,21 +40,83 @@ public actor SFTPProvider: RemoteCommandExecutable {
             verificationHandler: verificationHandler
         )
 
+        let maxAttempts = 2
+        var lastError: Error?
+        for attempt in 1...maxAttempts {
+            try Task.checkCancellation()
+            do {
+                try await performSingleConnect(authMethod: authMethod, validator: validator)
+                return
+            } catch {
+                lastError = error
+                await disconnect()
+                guard attempt < maxAttempts, isTransientConnectError(error) else {
+                    throw mapError(error, path: bookmark.host)
+                }
+                try? await Task.sleep(nanoseconds: 400_000_000)
+            }
+        }
+
+        if let lastError {
+            throw mapError(lastError, path: bookmark.host)
+        }
+    }
+
+    private func performSingleConnect(
+        authMethod: SSHAuthenticationMethod,
+        validator: TOFUHostKeyValidator
+    ) async throws {
+        let client = try await SSHClient.connect(
+            host: bookmark.host,
+            port: bookmark.port,
+            authenticationMethod: authMethod,
+            hostKeyValidator: .custom(validator),
+            reconnect: .never,
+            algorithms: .all
+        )
         do {
-            let client = try await SSHClient.connect(
-                host: bookmark.host,
-                port: bookmark.port,
-                authenticationMethod: authMethod,
-                hostKeyValidator: .custom(validator),
-                reconnect: .never,
-                algorithms: .all
-            )
             let sftp = try await client.openSFTP()
             self.sshClient = client
             self.sftpClient = sftp
         } catch {
-            throw mapError(error, path: bookmark.host)
+            try? await client.close()
+            throw error
         }
+    }
+
+    private func isTransientConnectError(_ error: Error) -> Bool {
+        if error is CancellationError
+            || error is InvalidHostKey
+            || error is AuthenticationFailed {
+            return false
+        }
+        if let fsError = error as? FileSystemError {
+            switch fsError {
+            case .hostVerificationRejected, .authenticationFailed, .cancelled:
+                return false
+            default:
+                break
+            }
+        }
+        if let clientError = error as? SSHClientError, case .allAuthenticationOptionsFailed = clientError {
+            return false
+        }
+        if let channelError = error as? ChannelError {
+            switch channelError {
+            case .eof, .ioOnClosedChannel:
+                return true
+            default:
+                break
+            }
+        }
+        let typeName = String(describing: type(of: error))
+        let nsDomain = (error as NSError).domain
+        let details = "\(typeName) \(nsDomain) \(String(describing: error)) \(String(reflecting: error))"
+        return typeName.contains("NIOConnectionError")
+            || nsDomain.contains("NIOConnectionError")
+            || details.contains("Disconnected")
+            || details.contains("connectTimeout")
+            || details.contains("connection reset")
     }
 
     public func disconnect() async {
@@ -297,8 +359,25 @@ public actor SFTPProvider: RemoteCommandExecutable {
             throw FileSystemError.notConnected
         }
         do {
-            let buffer = try await sshClient.executeCommand(command)
-            return String(buffer: buffer)
+            let marker = "__FTPBEAM_EXIT__:"
+            let wrapped = "(\(command)) 2>&1; printf '\\n\(marker)%d' $?"
+            let buffer = try await sshClient.executeCommand(wrapped)
+            let rawOutput = String(buffer: buffer)
+            if let range = rawOutput.range(of: marker, options: .backwards) {
+                let output = String(rawOutput[..<range.lowerBound])
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                let codeString = rawOutput[range.upperBound...]
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                if let exitCode = Int(codeString), exitCode != 0 {
+                    throw FileSystemError.networkError(
+                        output.isEmpty ? "Remote command failed (exit code \(exitCode))." : output
+                    )
+                }
+                return output
+            }
+            return rawOutput
+        } catch let error as FileSystemError {
+            throw error
         } catch {
             throw mapError(error, path: command)
         }
@@ -409,12 +488,32 @@ public actor SFTPProvider: RemoteCommandExecutable {
         if let sshError = error as? NIOSSHError {
             return .networkError(String(describing: sshError))
         }
+        let typeName = String(describing: type(of: error))
+        let nsDomain = (error as NSError).domain
+        let described = String(describing: error)
         let reflected = String(reflecting: error)
-        if reflected.contains("Disconnected") {
+        let details = "\(typeName) \(nsDomain) \(described) \(reflected)"
+
+        if details.contains("Disconnected") {
             return .networkError("Connection closed by remote host during SSH handshake (check port, firewall, VPN, or IP allowlist).")
         }
-        if reflected.contains("connectTimeout") {
+        if details.contains("connectTimeout") {
             return .networkError("Connection timed out while connecting to \(bookmark.host):\(bookmark.port).")
+        }
+        if typeName.contains("NIOConnectionError") || nsDomain.contains("NIOConnectionError") {
+            if details.contains("No route to host")
+                || details.contains("EHOSTUNREACH")
+                || details.contains("Operation not permitted")
+                || details.contains("EPERM") {
+                return .networkError("Unable to reach \(bookmark.host):\(bookmark.port). Allow Local Network access in System Settings → Privacy & Security → Local Network and verify the server address.")
+            }
+            if details.contains("Connection refused") || details.contains("ECONNREFUSED") {
+                return .networkError("Connection refused by \(bookmark.host):\(bookmark.port).")
+            }
+            if details.contains("nodename nor servname") || details.contains("EAI_NONAME") {
+                return .networkError("Could not resolve host \(bookmark.host).")
+            }
+            return .networkError(described)
         }
         if let sftpError = error as? SFTPError {
             if case .errorStatus(let status) = sftpError {

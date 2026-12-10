@@ -24,12 +24,17 @@ struct BookmarkEditorSheet: View {
         existingBookmark: Bookmark?,
         initialPassword: String,
         initialPassphrase: String,
+        defaultLocalPath: String = FileManager.default.homeDirectoryForCurrentUser.path,
         onSave: @escaping (Bookmark, String, String) -> Void
     ) {
         self.existingBookmark = existingBookmark
         self.onSave = onSave
 
         let defaultProto = existingBookmark?.protocolType ?? .sftp
+        let trimmedDefault = defaultLocalPath.trimmingCharacters(in: .whitespacesAndNewlines)
+        let fallbackLocalPath = trimmedDefault.isEmpty
+            ? FileManager.default.homeDirectoryForCurrentUser.path
+            : trimmedDefault
         _name = State(initialValue: existingBookmark?.name ?? "")
         _protocolType = State(initialValue: defaultProto)
         _host = State(initialValue: existingBookmark?.host ?? "")
@@ -41,8 +46,7 @@ struct BookmarkEditorSheet: View {
         _passphrase = State(initialValue: initialPassphrase)
         _remotePath = State(initialValue: existingBookmark?.remotePath ?? "/")
         _localPath = State(
-            initialValue: existingBookmark?.localPath
-                ?? FileManager.default.homeDirectoryForCurrentUser.path
+            initialValue: existingBookmark?.localPath ?? fallbackLocalPath
         )
     }
 
@@ -74,10 +78,14 @@ struct BookmarkEditorSheet: View {
                     }
                 }
 
-                HStack {
+                HStack(spacing: 8) {
                     TextField("Host", text: $host)
-                    TextField("Port", text: $portText)
-                        .frame(width: 72)
+                    Text("Port")
+                        .foregroundStyle(.secondary)
+                        .fixedSize()
+                    TextField("", text: $portText)
+                        .labelsHidden()
+                        .frame(width: 56)
                 }
 
                 TextField("Username", text: $username)

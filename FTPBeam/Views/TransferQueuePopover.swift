@@ -4,6 +4,9 @@ import SwiftUI
 struct TransferQueuePopover: View {
     @Bindable var queue: TransferQueueController
 
+    @State private var expandedGroupIDs: Set<UUID> = []
+    @State private var collapsedActiveGroupIDs: Set<UUID> = []
+
     private static let byteFormatter: ByteCountFormatter = {
         let formatter = ByteCountFormatter()
         formatter.countStyle = .file
@@ -20,7 +23,7 @@ struct TransferQueuePopover: View {
                 Divider()
             }
 
-            if queue.items.isEmpty && !queue.hasActiveTransfers {
+            if queue.groups.isEmpty && !queue.hasActiveTransfers {
                 VStack(spacing: 8) {
                     Image(systemName: "tray")
                         .font(.title2)
@@ -32,29 +35,51 @@ struct TransferQueuePopover: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 6) {
-                        if !queue.activeItems.isEmpty {
-                            sectionHeader("Active", count: queue.activeItems.count)
-                            ForEach(queue.activeItems) { item in
-                                activeRow(for: item)
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        let active = queue.activeGroups
+                        let history = queue.completedGroups
+
+                        if !active.isEmpty {
+                            sectionHeader("Active", count: active.count)
+                                .padding(.horizontal, 12)
+                                .padding(.top, 8)
+                                .padding(.bottom, 4)
+
+                            ForEach(Array(active.enumerated()), id: \.element.id) { index, group in
+                                groupBlock(for: group, isActiveGroup: true)
+                                if index < active.count - 1 {
+                                    Divider()
+                                        .padding(.leading, 12)
+                                }
                             }
                         }
 
-                        if !queue.completedItems.isEmpty {
-                            sectionHeader("History", count: queue.completedItems.count)
-                                .padding(.top, queue.activeItems.isEmpty ? 0 : 4)
-                            ForEach(queue.completedItems) { item in
-                                historyRow(for: item)
+                        if !history.isEmpty {
+                            if !active.isEmpty {
+                                Divider()
+                                    .padding(.top, 4)
+                            }
+                            sectionHeader("History", count: history.count)
+                                .padding(.horizontal, 12)
+                                .padding(.top, 8)
+                                .padding(.bottom, 4)
+
+                            ForEach(Array(history.enumerated()), id: \.element.id) { index, group in
+                                groupBlock(for: group, isActiveGroup: false)
+                                if index < history.count - 1 {
+                                    Divider()
+                                        .padding(.leading, 12)
+                                }
                             }
                         }
                     }
-                    .padding(10)
+                    .padding(.bottom, 6)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .transaction { $0.animation = nil }
             }
         }
-        .frame(width: 360, height: (queue.items.isEmpty && !queue.hasActiveTransfers) ? 140 : 340)
+        .frame(width: 390, height: (queue.groups.isEmpty && !queue.hasActiveTransfers) ? 140 : 380)
     }
 
     private var headerBar: some View {
@@ -70,7 +95,7 @@ struct TransferQueuePopover: View {
                 .tint(.red)
                 .controlSize(.small)
                 .help("Stop All")
-            } else if !queue.items.isEmpty {
+            } else if !queue.groups.isEmpty || !queue.items.isEmpty {
                 Button("Clear") {
                     queue.clearFinished()
                 }
@@ -140,16 +165,165 @@ struct TransferQueuePopover: View {
         .padding(.horizontal, 2)
     }
 
+    @ViewBuilder
+    private func groupBlock(for group: TransferQueueController.TransferGroup, isActiveGroup: Bool) -> some View {
+        let isExpanded = isActiveGroup
+            ? !collapsedActiveGroupIDs.contains(group.id)
+            : expandedGroupIDs.contains(group.id)
+        let groupItems = queue.items(for: group.id)
+
+        VStack(alignment: .leading, spacing: 0) {
+            groupHeaderRow(for: group, isActiveGroup: isActiveGroup, isExpanded: isExpanded, items: groupItems)
+
+            if isExpanded && !groupItems.isEmpty {
+                ForEach(Array(groupItems.enumerated()), id: \.element.id) { index, item in
+                    Divider()
+                        .padding(.leading, 34)
+                    if item.status.isTerminal {
+                        historyRow(for: item)
+                            .padding(.leading, 22)
+                    } else {
+                        activeRow(for: item)
+                            .padding(.leading, 22)
+                    }
+                    if index == groupItems.count - 1 {
+                        EmptyView()
+                    }
+                }
+            }
+        }
+    }
+
+    private func groupHeaderRow(
+        for group: TransferQueueController.TransferGroup,
+        isActiveGroup: Bool,
+        isExpanded: Bool,
+        items: [TransferItem]
+    ) -> some View {
+        let completed = queue.groupCompletedCount(for: group.id)
+        let total = queue.groupTotalCount(for: group.id)
+        let progress = queue.groupProgress(for: group.id)
+        let speed = queue.groupSpeed(for: group.id)
+
+        return HStack(alignment: .center, spacing: 8) {
+            Button {
+                toggleGroupExpansion(group.id, isActiveGroup: isActiveGroup)
+            } label: {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                    .frame(width: 12, height: 18)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            Image(systemName: directionIcon(group.direction))
+                .foregroundStyle(isActiveGroup ? Color.accentColor : groupHistoryColor(items: items))
+                .frame(width: 16)
+
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 5) {
+                    Text(group.title)
+                        .font(.callout.weight(.semibold))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+
+                    Text("→ \(group.destinationSummary)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+
+                    Spacer(minLength: 4)
+
+                    if total > 0 {
+                        Text("\(completed)/\(total)")
+                            .font(.caption2.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                    } else if isActiveGroup {
+                        Text("Preparing...")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                if isActiveGroup {
+                    HStack(spacing: 6) {
+                        if total == 0 || progress <= 0.01 {
+                            ProgressView()
+                                .progressViewStyle(.linear)
+                        } else {
+                            ProgressView(value: progress)
+                                .progressViewStyle(.linear)
+                        }
+
+                        if speed > 0 {
+                            Text(formatSpeed(speed))
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                                .fixedSize()
+                        }
+                    }
+                }
+            }
+            .contentShape(Rectangle())
+            .onTapGesture {
+                toggleGroupExpansion(group.id, isActiveGroup: isActiveGroup)
+            }
+
+            if isActiveGroup {
+                Button {
+                    queue.cancelGroup(id: group.id)
+                } label: {
+                    Image(systemName: "xmark.circle")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .help("Cancel Group")
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+    }
+
+    private func toggleGroupExpansion(_ id: UUID, isActiveGroup: Bool) {
+        if isActiveGroup {
+            if collapsedActiveGroupIDs.contains(id) {
+                collapsedActiveGroupIDs.remove(id)
+            } else {
+                collapsedActiveGroupIDs.insert(id)
+            }
+        } else {
+            if expandedGroupIDs.contains(id) {
+                expandedGroupIDs.remove(id)
+            } else {
+                expandedGroupIDs.insert(id)
+            }
+        }
+    }
+
+    private func groupHistoryColor(items: [TransferItem]) -> Color {
+        if items.contains(where: { if case .failed = $0.status { return true }; return false }) {
+            return .red
+        }
+        if items.allSatisfy({ $0.status == .cancelled || $0.status == .skipped }) {
+            return .secondary
+        }
+        return .green
+    }
+
     private func activeRow(for item: TransferItem) -> some View {
         HStack(alignment: .center, spacing: 9) {
             Image(systemName: directionIcon(item.direction))
+                .font(.caption)
                 .foregroundStyle(statusColor(item.status))
-                .frame(width: 16)
+                .frame(width: 14)
 
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(item.fileName)
-                        .font(.callout.weight(.medium))
+                        .font(.callout)
                         .lineLimit(1)
                         .truncationMode(.middle)
                     Spacer()
@@ -184,16 +358,16 @@ struct TransferQueuePopover: View {
             .buttonStyle(.plain)
             .help("Cancel")
         }
-        .padding(.horizontal, 8)
-        .frame(height: 54)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 7))
+        .padding(.horizontal, 12)
+        .frame(height: 52)
     }
 
     private func historyRow(for item: TransferItem) -> some View {
         HStack(alignment: .center, spacing: 9) {
             Image(systemName: directionIcon(item.direction))
+                .font(.caption)
                 .foregroundStyle(statusColor(item.status))
-                .frame(width: 16)
+                .frame(width: 14)
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
@@ -216,9 +390,8 @@ struct TransferQueuePopover: View {
                 }
             }
         }
-        .padding(.horizontal, 8)
+        .padding(.horizontal, 12)
         .frame(height: 40)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 7))
     }
 
     private func directionIcon(_ direction: TransferDirection) -> String {

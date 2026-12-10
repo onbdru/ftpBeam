@@ -305,6 +305,54 @@
         }
       }
     },
+    "Cancel Connection": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel Connection"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прервать"
+          }
+        }
+      }
+    },
+    "Cancel Connection?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel Connection?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прервать подключение?"
+          }
+        }
+      }
+    },
+    "Cancel Group": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel Group"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отменить группу"
+          }
+        }
+      }
+    },
     "Cancelled": {
       "localizations": {
         "en": {
@@ -541,6 +589,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Соединение успешно"
+          }
+        }
+      }
+    },
+    "Continue": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Продолжить"
           }
         }
       }
@@ -1505,6 +1569,22 @@
         }
       }
     },
+    "Local folder not found: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local folder not found: %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Локальная папка не найдена: %@"
+          }
+        }
+      }
+    },
     "Manually": {
       "localizations": {
         "en": {
@@ -1917,6 +1997,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Порт"
+          }
+        }
+      }
+    },
+    "Preparing...": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing..."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подготовка..."
           }
         }
       }

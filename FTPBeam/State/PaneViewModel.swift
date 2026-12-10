@@ -81,6 +81,7 @@ final class PaneViewModel {
     ]
 
     private var provider: (any FileSystemProvider)?
+    private var connectingProvider: (any FileSystemProvider)?
 
     var activeProvider: (any FileSystemProvider)? {
         provider
@@ -271,10 +272,14 @@ final class PaneViewModel {
         }
 
         let startPath = RemotePathUtilities.normalize(bookmark.remotePath.isEmpty ? "/" : bookmark.remotePath)
+        connectingProvider = newProvider
 
         do {
             try await newProvider.connect()
+            try Task.checkCancellation()
             let listed = try await newProvider.listDirectory(at: startPath)
+            try Task.checkCancellation()
+            self.connectingProvider = nil
             self.provider = newProvider
             self.mode = .remote(bookmark: bookmark, path: startPath)
             self.items = listed
@@ -283,9 +288,24 @@ final class PaneViewModel {
             self.loadingPaths = []
             self.isConnecting = false
         } catch {
+            self.connectingProvider = nil
             await newProvider.disconnect()
             self.isConnecting = false
-            self.errorMessage = error.localizedDescription
+            if Task.isCancelled || error is CancellationError {
+                self.errorMessage = nil
+            } else {
+                self.errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    func cancelConnecting() async {
+        let pending = connectingProvider
+        connectingProvider = nil
+        isConnecting = false
+        errorMessage = nil
+        if let pending {
+            await pending.disconnect()
         }
     }
 

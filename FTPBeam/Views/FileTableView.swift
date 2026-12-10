@@ -88,7 +88,7 @@ struct FileTableView: View {
                                 .foregroundStyle(row.item.isHidden ? .secondary : .primary)
                         }
                     }
-                    .width(min: 150, ideal: 240, max: .infinity)
+                    .width(min: 100, ideal: 180, max: .infinity)
 
                     TableColumn("Size", value: \.sortableSize) { row in
                         Text(row.item.isDirectory ? "·" : Self.byteFormatter.string(fromByteCount: row.item.size))
@@ -97,7 +97,7 @@ struct FileTableView: View {
                             .lineLimit(1)
                             .frame(maxWidth: .infinity, alignment: .trailing)
                     }
-                    .width(min: 58, ideal: 72, max: 90)
+                    .width(min: 52, ideal: 64, max: 84)
 
                     TableColumn("Modified", value: \.sortableModifiedDate) { row in
                         if let date = row.item.modifiedDate {
@@ -109,7 +109,7 @@ struct FileTableView: View {
                                 .foregroundStyle(.tertiary)
                         }
                     }
-                    .width(min: 95, ideal: 128, max: 170)
+                    .width(min: 86, ideal: 112, max: 150)
 
                     TableColumn("Permissions", value: \.sortablePermissions) { row in
                         Text(row.item.permissionsOctalString ?? "—")
@@ -117,14 +117,20 @@ struct FileTableView: View {
                             .monospacedDigit()
                             .lineLimit(1)
                     }
-                    .width(min: 48, ideal: 56, max: 72)
+                    .width(min: 42, ideal: 48, max: 64)
                 } rows: {
                     ForEach(displayedRows) { row in
                         TableRow(row)
                             .draggable(dragPayload(for: row.item))
                     }
                 }
-                .tableStyle(.bordered(alternatesRowBackgrounds: false))
+                .tableStyle(.inset(alternatesRowBackgrounds: false))
+                .background(DisableTableHorizontalScrollView())
+                .onChange(of: pane.selection) { _, newSelection in
+                    if !newSelection.isEmpty {
+                        coordinator.activePaneSide = pane.side
+                    }
+                }
                 .onChange(of: tableSortOrder) { _, newOrder in
                     syncSortOrder(from: newOrder)
                 }
@@ -149,16 +155,7 @@ struct FileTableView: View {
                                 isLocal: pane.mode.isLocal
                             )
                         }
-
-                        Button("Permissions...") {
-                            coordinator.activePaneSide = pane.side
-                            pane.selection = selectedIDs
-                            coordinator.fileInfoState = AppCoordinator.FileInfoState(
-                                paneSide: pane.side,
-                                items: targets,
-                                isLocal: pane.mode.isLocal
-                            )
-                        }
+                        .keyboardShortcut("i", modifiers: .command)
                     }
 
                     if !targets.isEmpty {
@@ -189,6 +186,7 @@ struct FileTableView: View {
                             pane.selection = selectedIDs
                             coordinator.copyActivePaths()
                         }
+                        .keyboardShortcut("c", modifiers: [.command, .option])
 
                         if coordinator.canArchive(in: pane) {
                             Button("Compress to ZIP") {
@@ -213,6 +211,7 @@ struct FileTableView: View {
                             pane.selection = selectedIDs
                             coordinator.triggerDelete()
                         }
+                        .keyboardShortcut(.delete, modifiers: .command)
                     }
 
                     if targets.count == 1 {
@@ -221,6 +220,7 @@ struct FileTableView: View {
                             pane.selection = selectedIDs
                             coordinator.triggerRename(in: pane)
                         }
+                        .keyboardShortcut(.return, modifiers: [])
                     }
 
                     Divider()
@@ -229,6 +229,7 @@ struct FileTableView: View {
                         coordinator.activePaneSide = pane.side
                         coordinator.triggerNewFolder()
                     }
+                    .keyboardShortcut("n", modifiers: [.command, .shift])
 
                     Button("New File") {
                         coordinator.activePaneSide = pane.side
@@ -239,6 +240,7 @@ struct FileTableView: View {
                         coordinator.activePaneSide = pane.side
                         Task { await pane.refresh() }
                     }
+                    .keyboardShortcut("r", modifiers: .command)
                 } primaryAction: { selectedIDs in
                     coordinator.activePaneSide = pane.side
                     guard let firstID = selectedIDs.first,
@@ -353,5 +355,168 @@ struct FileTableView: View {
             return NSWorkspace.shared.icon(for: type)
         }
         return NSWorkspace.shared.icon(for: .data)
+    }
+}
+
+private struct DisableTableHorizontalScrollView: NSViewRepresentable {
+    func makeCoordinator() -> Coordinator {
+        Coordinator()
+    }
+
+    func makeNSView(context: Context) -> ProbeView {
+        let view = ProbeView()
+        view.coordinator = context.coordinator
+        return view
+    }
+
+    func updateNSView(_ nsView: ProbeView, context: Context) {
+        nsView.coordinator = context.coordinator
+        DispatchQueue.main.async { [weak nsView] in
+            nsView?.configureTableScrollIfNeeded()
+        }
+    }
+
+    final class Coordinator: NSObject {
+        weak var observedClipView: NSClipView?
+        weak var observedTableView: NSTableView?
+        private var isApplyingConstraints = false
+
+        deinit {
+            NotificationCenter.default.removeObserver(self)
+        }
+
+        func observe(clipView: NSClipView, scrollView: NSScrollView, tableView: NSTableView) {
+            if observedClipView !== clipView || observedTableView !== tableView {
+                NotificationCenter.default.removeObserver(self)
+                observedClipView = clipView
+                observedTableView = tableView
+                clipView.postsFrameChangedNotifications = true
+                clipView.postsBoundsChangedNotifications = true
+                tableView.postsFrameChangedNotifications = true
+
+                NotificationCenter.default.addObserver(
+                    self,
+                    selector: #selector(handleObservedChange(_:)),
+                    name: NSView.frameDidChangeNotification,
+                    object: clipView
+                )
+                NotificationCenter.default.addObserver(
+                    self,
+                    selector: #selector(handleObservedChange(_:)),
+                    name: NSView.boundsDidChangeNotification,
+                    object: clipView
+                )
+                NotificationCenter.default.addObserver(
+                    self,
+                    selector: #selector(handleObservedChange(_:)),
+                    name: NSView.frameDidChangeNotification,
+                    object: tableView
+                )
+            }
+            applyConstraints(scrollView: scrollView, tableView: tableView)
+        }
+
+        @objc private func handleObservedChange(_ notification: Notification) {
+            guard !isApplyingConstraints,
+                  let clipView = observedClipView,
+                  let scrollView = clipView.enclosingScrollView,
+                  let tableView = observedTableView else {
+                return
+            }
+            applyConstraints(scrollView: scrollView, tableView: tableView)
+        }
+
+        private func applyConstraints(scrollView: NSScrollView, tableView: NSTableView) {
+            guard !isApplyingConstraints else { return }
+            isApplyingConstraints = true
+            defer { isApplyingConstraints = false }
+
+            if scrollView.hasHorizontalScroller {
+                scrollView.hasHorizontalScroller = false
+            }
+            if scrollView.horizontalScrollElasticity != .none {
+                scrollView.horizontalScrollElasticity = .none
+            }
+            if tableView.columnAutoresizingStyle != .firstColumnOnlyAutoresizingStyle {
+                tableView.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
+            }
+
+            let availableWidth = scrollView.contentSize.width
+            if availableWidth > 0, tableView.frame.width > availableWidth {
+                let overflow = tableView.frame.width - availableWidth
+                if let firstColumn = tableView.tableColumns.first {
+                    let minWidth = max(firstColumn.minWidth, 80)
+                    let targetWidth = max(minWidth, firstColumn.width - overflow)
+                    if abs(firstColumn.width - targetWidth) > 0.5 {
+                        firstColumn.width = targetWidth
+                    }
+                }
+                tableView.sizeLastColumnToFit()
+                if tableView.frame.width > availableWidth {
+                    var frame = tableView.frame
+                    frame.size.width = availableWidth
+                    tableView.frame = frame
+                }
+            }
+
+            let currentOrigin = scrollView.contentView.bounds.origin
+            if currentOrigin.x != 0 {
+                scrollView.contentView.setBoundsOrigin(NSPoint(x: 0, y: currentOrigin.y))
+                scrollView.reflectScrolledClipView(scrollView.contentView)
+            }
+        }
+    }
+
+    final class ProbeView: NSView {
+        weak var coordinator: Coordinator?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            DispatchQueue.main.async { [weak self] in
+                self?.configureTableScrollIfNeeded()
+            }
+        }
+
+        override func layout() {
+            super.layout()
+            configureTableScrollIfNeeded()
+        }
+
+        func configureTableScrollIfNeeded() {
+            guard let coordinator else { return }
+            var current: NSView? = superview
+            for _ in 0..<8 {
+                guard let container = current, !(container is NSSplitView) else { break }
+                if let (scrollView, tableView) = findMatchingTableScrollView(in: container) {
+                    coordinator.observe(clipView: scrollView.contentView, scrollView: scrollView, tableView: tableView)
+                    return
+                }
+                current = container.superview
+            }
+        }
+
+        private func findMatchingTableScrollView(in root: NSView) -> (NSScrollView, NSTableView)? {
+            let probeCenter = convert(NSPoint(x: bounds.midX, y: bounds.midY), to: root)
+            var queue: [NSView] = [root]
+            var matches: [(NSScrollView, NSTableView, Bool)] = []
+            while !queue.isEmpty {
+                let node = queue.removeFirst()
+                if node === self { continue }
+                if let scrollView = node as? NSScrollView,
+                   let tableView = scrollView.documentView as? NSTableView {
+                    let scrollFrame = scrollView.convert(scrollView.bounds, to: root)
+                    let overlaps = scrollFrame.contains(probeCenter) || abs(scrollFrame.width - bounds.width) < 4
+                    matches.append((scrollView, tableView, overlaps))
+                }
+                queue.append(contentsOf: node.subviews)
+            }
+            if let overlapping = matches.first(where: { $0.2 }) {
+                return (overlapping.0, overlapping.1)
+            }
+            if matches.count == 1 {
+                return (matches[0].0, matches[0].1)
+            }
+            return nil
+        }
     }
 }

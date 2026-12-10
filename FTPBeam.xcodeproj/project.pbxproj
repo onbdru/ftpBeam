@@ -213,6 +213,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "FTP Beam";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "FTP Beam needs access to your local network to connect to FTP and SFTP servers on your LAN.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -242,6 +243,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "FTP Beam";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "FTP Beam needs access to your local network to connect to FTP and SFTP servers on your LAN.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",

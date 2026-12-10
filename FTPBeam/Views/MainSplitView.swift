@@ -32,7 +32,8 @@ struct MainSplitView: View {
             BookmarkEditorSheet(
                 existingBookmark: editorState.existingBookmark,
                 initialPassword: editorState.initialPassword,
-                initialPassphrase: editorState.initialPassphrase
+                initialPassphrase: editorState.initialPassphrase,
+                defaultLocalPath: coordinator.settings.defaultLocalPath
             ) { bookmark, password, passphrase in
                 Task {
                     await coordinator.saveBookmark(bookmark, password: password, passphrase: passphrase)

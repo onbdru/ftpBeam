@@ -11,7 +11,18 @@ final class TransferQueueController {
         let continuation: CheckedContinuation<ConflictResolution, Never>
     }
 
+    struct TransferGroup: Identifiable, Equatable {
+        let id: UUID
+        let title: String
+        let destinationSummary: String
+        let direction: TransferDirection
+        let createdAt: Date
+        var isRunning: Bool
+        var itemIDs: [UUID]
+    }
+
     var items: [TransferItem] = []
+    var groups: [TransferGroup] = []
     var pendingConflict: PendingConflict?
     private(set) var activeBatchCount: Int = 0
     private(set) var totalCompletedCount: Int = 0
@@ -100,6 +111,22 @@ final class TransferQueueController {
         let filePolicy = settings.fileConflictPolicy
         let folderPolicy = settings.folderConflictPolicy
         let batchID = UUID()
+        let groupTitle = sourceItems.count == 1
+            ? sourceItems[0].name
+            : String(localized: "\(sourceItems.count) items")
+        let destSummary = RemotePathUtilities.lastComponent(of: destinationDir)
+        groups.insert(
+            TransferGroup(
+                id: batchID,
+                title: groupTitle,
+                destinationSummary: destSummary.isEmpty ? "/" : destSummary,
+                direction: direction,
+                createdAt: Date(),
+                isRunning: true,
+                itemIDs: []
+            ),
+            at: 0
+        )
         activeBatchCount += 1
 
         let task = Task { [weak self] in
@@ -120,7 +147,7 @@ final class TransferQueueController {
                 },
                 onUpdate: { [weak self] updatedItem in
                     Task { @MainActor [weak self] in
-                        self?.upsert(updatedItem)
+                        self?.upsert(updatedItem, batchID: batchID)
                     }
                 }
             )
@@ -148,6 +175,22 @@ final class TransferQueueController {
         let localProvider = LocalFileSystemProvider()
         let direction: TransferDirection = destinationPane.mode.isRemote ? .upload : .copy
         let batchID = UUID()
+        let groupTitle = urls.count == 1
+            ? urls[0].lastPathComponent
+            : String(localized: "\(urls.count) items")
+        let destSummary = RemotePathUtilities.lastComponent(of: destinationDir)
+        groups.insert(
+            TransferGroup(
+                id: batchID,
+                title: groupTitle,
+                destinationSummary: destSummary.isEmpty ? "/" : destSummary,
+                direction: direction,
+                createdAt: Date(),
+                isRunning: true,
+                itemIDs: []
+            ),
+            at: 0
+        )
         activeBatchCount += 1
 
         let task = Task { [weak self] in
@@ -179,7 +222,7 @@ final class TransferQueueController {
                 },
                 onUpdate: { [weak self] updatedItem in
                     Task { @MainActor [weak self] in
-                        self?.upsert(updatedItem)
+                        self?.upsert(updatedItem, batchID: batchID)
                     }
                 }
             )
@@ -194,6 +237,12 @@ final class TransferQueueController {
     private func finishBatch(id: UUID) {
         if batchTasks.removeValue(forKey: id) != nil {
             activeBatchCount = max(0, activeBatchCount - 1)
+        }
+        if let idx = groups.firstIndex(where: { $0.id == id }) {
+            groups[idx].isRunning = false
+            if groups[idx].itemIDs.isEmpty {
+                groups.remove(at: idx)
+            }
         }
     }
 
@@ -218,6 +267,32 @@ final class TransferQueueController {
         }
     }
 
+    func cancelGroup(id: UUID) {
+        if let task = batchTasks.removeValue(forKey: id) {
+            task.cancel()
+            activeBatchCount = max(0, activeBatchCount - 1)
+        }
+        guard let groupIdx = groups.firstIndex(where: { $0.id == id }) else { return }
+        groups[groupIdx].isRunning = false
+        let targetIDs = groups[groupIdx].itemIDs
+        if targetIDs.isEmpty {
+            groups.remove(at: groupIdx)
+            return
+        }
+
+        for itemID in targetIDs {
+            lastProgressUpdateAt.removeValue(forKey: itemID)
+            Task {
+                await engine.cancel(id: itemID)
+            }
+            if let itemIdx = items.firstIndex(where: { $0.id == itemID }), !items[itemIdx].status.isTerminal {
+                items[itemIdx].status = .cancelled
+                items[itemIdx].bytesPerSecond = 0
+                items[itemIdx].etaSeconds = nil
+            }
+        }
+    }
+
     func stopAll() {
         for task in batchTasks.values {
             task.cancel()
@@ -239,11 +314,76 @@ final class TransferQueueController {
             items[idx].bytesPerSecond = 0
             items[idx].etaSeconds = nil
         }
+
+        for idx in groups.indices {
+            groups[idx].isRunning = false
+        }
+        groups.removeAll { $0.itemIDs.isEmpty }
     }
 
     func clearFinished() {
         items.removeAll { $0.status.isTerminal }
+        let remainingIDs = Set(items.map(\.id))
+        for idx in groups.indices {
+            groups[idx].itemIDs.removeAll { !remainingIDs.contains($0) }
+        }
+        groups.removeAll { !$0.isRunning && $0.itemIDs.isEmpty }
         totalCompletedCount = 0
+    }
+
+    var activeGroups: [TransferGroup] {
+        let itemsByID = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
+        return groups.filter { group in
+            if group.isRunning { return true }
+            return group.itemIDs.contains { id in
+                guard let item = itemsByID[id] else { return false }
+                return !item.status.isTerminal
+            }
+        }
+    }
+
+    var completedGroups: [TransferGroup] {
+        let activeIDs = Set(activeGroups.map(\.id))
+        return groups.filter { !activeIDs.contains($0.id) && !$0.itemIDs.isEmpty }
+    }
+
+    func items(for groupID: UUID) -> [TransferItem] {
+        guard let group = groups.first(where: { $0.id == groupID }) else { return [] }
+        let itemsByID = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
+        let resolved = group.itemIDs.compactMap { itemsByID[$0] }
+        let active = resolved.filter { !$0.status.isTerminal }
+        let terminal = resolved.filter { $0.status.isTerminal }
+        return active + terminal
+    }
+
+    func groupProgress(for groupID: UUID) -> Double {
+        let groupItems = items(for: groupID)
+        guard !groupItems.isEmpty else { return 0 }
+        let total = groupItems.reduce(Int64(0)) { $0 + max(0, $1.totalBytes) }
+        if total > 0 {
+            let done = groupItems.reduce(Int64(0)) { partial, item in
+                if case .completed = item.status {
+                    return partial + max(0, item.totalBytes)
+                }
+                return partial + max(0, item.transferredBytes)
+            }
+            return min(1.0, max(0.0, Double(done) / Double(total)))
+        }
+        return groupItems.reduce(0.0) { $0 + $1.progress } / Double(groupItems.count)
+    }
+
+    func groupSpeed(for groupID: UUID) -> Double {
+        items(for: groupID)
+            .filter { $0.status == .inProgress }
+            .reduce(0) { $0 + $1.bytesPerSecond }
+    }
+
+    func groupCompletedCount(for groupID: UUID) -> Int {
+        items(for: groupID).filter { $0.status.isTerminal }.count
+    }
+
+    func groupTotalCount(for groupID: UUID) -> Int {
+        items(for: groupID).count
     }
 
     func resolveConflict(with resolution: ConflictResolution) {
@@ -258,7 +398,7 @@ final class TransferQueueController {
         }
     }
 
-    private func upsert(_ item: TransferItem) {
+    private func upsert(_ item: TransferItem, batchID: UUID) {
         if let index = items.firstIndex(where: { $0.id == item.id }) {
             if item.status == .inProgress {
                 let now = Date()
@@ -280,6 +420,10 @@ final class TransferQueueController {
                 totalCompletedCount += 1
             }
             items.insert(item, at: 0)
+            if let groupIdx = groups.firstIndex(where: { $0.id == batchID }),
+               !groups[groupIdx].itemIDs.contains(item.id) {
+                groups[groupIdx].itemIDs.append(item.id)
+            }
         }
 
         if item.status.isTerminal {
@@ -294,5 +438,10 @@ final class TransferQueueController {
             terminalSeen += 1
             return terminalSeen > maxHistoryItems
         }
+        let remainingIDs = Set(items.map(\.id))
+        for idx in groups.indices {
+            groups[idx].itemIDs.removeAll { !remainingIDs.contains($0) }
+        }
+        groups.removeAll { !$0.isRunning && $0.itemIDs.isEmpty }
     }
 }

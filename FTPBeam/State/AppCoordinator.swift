@@ -82,6 +82,7 @@ final class AppCoordinator {
     var toast: ToastMessage?
 
     private var toastDismissTask: Task<Void, Never>?
+    private var connectTasks: [PaneSide: Task<Void, Never>] = [:]
 
     let transferQueue: TransferQueueController
     let bookmarkStore: BookmarkStore
@@ -214,20 +215,70 @@ final class AppCoordinator {
 
     func connect(bookmark: Bookmark, credentials: ConnectionCredentials, in pane: PaneViewModel) async {
         activePaneSide = pane.side
-        await pane.connect(
-            to: bookmark,
-            credentials: credentials,
-            hostTrustStore: hostTrustStore
-        ) { [weak self] challenge in
-            guard let self else { return .reject }
-            return await self.requestHostVerification(challenge)
+        connectTasks[pane.side]?.cancel()
+
+        let side = pane.side
+        let task = Task { [weak self] in
+            guard let self else { return }
+            await pane.connect(
+                to: bookmark,
+                credentials: credentials,
+                hostTrustStore: self.hostTrustStore
+            ) { [weak self] challenge in
+                guard let self else { return .reject }
+                return await self.requestHostVerification(challenge)
+            }
         }
+        connectTasks[side] = task
+        await task.value
+        let wasCancelled = task.isCancelled
+        if connectTasks[side] == task {
+            connectTasks.removeValue(forKey: side)
+        }
+        guard !wasCancelled else { return }
+
         if let error = pane.errorMessage {
             presentError(
                 title: String(localized: "Connection Error"),
                 subtitle: "\(bookmark.protocolType.displayName) • \(bookmark.username)@\(bookmark.host):\(bookmark.port)",
                 message: error
             )
+            return
+        }
+
+        await applyBookmarkLocalPath(bookmark.localPath, oppositeTo: pane.side)
+    }
+
+    func cancelConnection(in side: PaneSide) {
+        connectTasks.removeValue(forKey: side)?.cancel()
+        let targetPane = pane(for: side)
+        Task {
+            await targetPane.cancelConnecting()
+        }
+    }
+
+    private func applyBookmarkLocalPath(_ rawLocalPath: String, oppositeTo remoteSide: PaneSide) async {
+        let trimmed = rawLocalPath.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+
+        let expanded = (trimmed as NSString).expandingTildeInPath
+        let opposite = oppositePane(to: remoteSide)
+        guard !opposite.mode.isRemote else { return }
+
+        var isDir: ObjCBool = false
+        let exists = FileManager.default.fileExists(atPath: expanded, isDirectory: &isDir)
+        guard exists && isDir.boolValue else {
+            showToast(
+                String(localized: "Local folder not found: \(trimmed)"),
+                icon: "exclamationmark.triangle.fill"
+            )
+            return
+        }
+
+        if opposite.mode.isLocal {
+            await opposite.navigate(to: expanded)
+        } else {
+            await opposite.switchToLocal(path: expanded)
         }
     }
 
@@ -525,7 +576,10 @@ final class AppCoordinator {
         Task {
             do {
                 if pane.mode.isLocal {
-                    _ = try await ArchiveService.compressLocal(items: items, in: dir, archiveName: archiveName)
+                    let targetDir = Set(items.map { RemotePathUtilities.parent(of: $0.path) }).count == 1
+                        ? RemotePathUtilities.parent(of: items[0].path)
+                        : dir
+                    _ = try await ArchiveService.compressLocal(items: items, in: targetDir, archiveName: archiveName)
                 } else if let remoteExec = pane.activeProvider as? any RemoteCommandExecutable {
                     _ = try await ArchiveService.compressRemote(items: items, in: dir, archiveName: archiveName, using: remoteExec)
                 }

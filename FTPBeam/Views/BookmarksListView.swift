@@ -26,6 +26,7 @@ struct BookmarksListView: View {
     @State private var qcSSHKeyPath: String = ""
     @State private var qcPassphrase: String = ""
     @State private var qcRemotePath: String = "/"
+    @State private var qcLocalPath: String = ""
 
     private var selectedBookmark: Bookmark? {
         coordinator.bookmarks.first { $0.id == selectedBookmarkID }
@@ -53,6 +54,16 @@ struct BookmarksListView: View {
             }
         }
         .background(Color(nsColor: .textBackgroundColor))
+        .onAppear {
+            if qcLocalPath.isEmpty {
+                qcLocalPath = defaultQuickConnectLocalPath()
+            }
+        }
+        .onChange(of: activeTab) { _, newTab in
+            if newTab == .quickConnect, qcLocalPath.isEmpty {
+                qcLocalPath = defaultQuickConnectLocalPath()
+            }
+        }
     }
 
     @ViewBuilder
@@ -207,10 +218,14 @@ struct BookmarksListView: View {
                         }
                     }
 
-                    HStack {
+                    HStack(spacing: 8) {
                         TextField("Host", text: $qcHost)
-                        TextField("Port", text: $qcPortText)
-                            .frame(width: 64)
+                        Text("Port")
+                            .foregroundStyle(.secondary)
+                            .fixedSize()
+                        TextField("", text: $qcPortText)
+                            .labelsHidden()
+                            .frame(width: 56)
                     }
 
                     TextField("Username", text: $qcUsername)
@@ -236,6 +251,13 @@ struct BookmarksListView: View {
                     }
 
                     TextField("Remote Path", text: $qcRemotePath)
+
+                    HStack {
+                        TextField("Local Path", text: $qcLocalPath)
+                        Button("Choose...") {
+                            chooseLocalDirectory()
+                        }
+                    }
                 }
                 .formStyle(.grouped)
 
@@ -302,6 +324,7 @@ struct BookmarksListView: View {
         let parsedPort = Int(qcPortText) ?? qcProtocol.defaultPort
         let displayName = trimmedUser.isEmpty ? trimmedHost : "\(trimmedUser)@\(trimmedHost)"
         let resolvedRemotePath = qcRemotePath.trimmingCharacters(in: .whitespacesAndNewlines)
+        let resolvedLocalPath = qcLocalPath.trimmingCharacters(in: .whitespacesAndNewlines)
 
         return Bookmark(
             name: displayName,
@@ -311,8 +334,32 @@ struct BookmarksListView: View {
             username: trimmedUser,
             authMethod: qcProtocol == .sftp ? qcAuthMethod : .password,
             sshKeyPath: (qcProtocol == .sftp && qcAuthMethod == .sshKey && !qcSSHKeyPath.isEmpty) ? qcSSHKeyPath : nil,
-            remotePath: resolvedRemotePath.isEmpty ? "/" : resolvedRemotePath
+            remotePath: resolvedRemotePath.isEmpty ? "/" : resolvedRemotePath,
+            localPath: resolvedLocalPath.isEmpty ? defaultQuickConnectLocalPath() : resolvedLocalPath
         )
+    }
+
+    private func defaultQuickConnectLocalPath() -> String {
+        let opposite = coordinator.oppositePane(to: pane.side)
+        if opposite.mode.isLocal, !opposite.mode.currentPath.isEmpty {
+            return opposite.mode.currentPath
+        }
+        let configured = coordinator.settings.defaultLocalPath.trimmingCharacters(in: .whitespacesAndNewlines)
+        return configured.isEmpty ? FileManager.default.homeDirectoryForCurrentUser.path : configured
+    }
+
+    private func chooseLocalDirectory() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        let current = qcLocalPath.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !current.isEmpty {
+            panel.directoryURL = URL(fileURLWithPath: (current as NSString).expandingTildeInPath, isDirectory: true)
+        }
+        if panel.runModal() == .OK, let url = panel.url {
+            qcLocalPath = url.path
+        }
     }
 
     private func chooseSSHKeyFile() {

@@ -12,6 +12,7 @@ struct PaneView: View {
     @State private var pathInput: String = ""
     @State private var isEditingPath = false
     @State private var isDropTargeted = false
+    @State private var showCancelConnectConfirmation = false
     @FocusState private var isSearchFocused: Bool
     @FocusState private var isPathFieldFocused: Bool
 
@@ -66,6 +67,11 @@ struct PaneView: View {
         }
         .animation(.easeOut(duration: 0.2), value: pane.isSearchVisible)
         .background(Color(nsColor: .textBackgroundColor))
+        .background(PaneMouseActivationMonitor(onMouseDown: {
+            if coordinator.activePaneSide != pane.side {
+                coordinator.activePaneSide = pane.side
+            }
+        }))
         .contentShape(Rectangle())
         .simultaneousGesture(
             TapGesture().onEnded {
@@ -89,6 +95,12 @@ struct PaneView: View {
         }
         .onAppear {
             pathInput = pane.mode.currentPath
+        }
+        .alert("Cancel Connection?", isPresented: $showCancelConnectConfirmation) {
+            Button("Cancel Connection", role: .destructive) {
+                coordinator.cancelConnection(in: pane.side)
+            }
+            Button("Continue", role: .cancel) {}
         }
     }
 
@@ -168,6 +180,7 @@ struct PaneView: View {
                         Image(systemName: "eject")
                     }
                     .buttonStyle(.borderless)
+                    .focusEffectDisabled()
                     .help("Disconnect")
                 }
 
@@ -179,6 +192,7 @@ struct PaneView: View {
                         .rotateSymbolEffect(trigger: pane.refreshTrigger)
                 }
                 .buttonStyle(.borderless)
+                .focusEffectDisabled()
                 .help("Refresh (⌘R)")
             }
         }
@@ -211,6 +225,7 @@ struct PaneView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .focusEffectDisabled()
         .help(pane.mode.isBookmarks ? "Switch to Local" : "Switch to Bookmarks")
     }
 
@@ -419,12 +434,16 @@ struct PaneView: View {
     private var contentArea: some View {
         if pane.isConnecting {
             VStack(spacing: 12) {
-                Image(systemName: "bolt.bolt.circle")
-                    .font(.system(size: 32))
-                    .symbolEffect(.variableColor, isActive: true)
-                    .foregroundStyle(Color.accentColor)
+                ProgressView()
+                    .controlSize(.small)
                 Text("Connecting...")
+                    .font(.callout)
                     .foregroundStyle(.secondary)
+                Button("Cancel") {
+                    showCancelConnectConfirmation = true
+                }
+                .buttonStyle(.link)
+                .controlSize(.small)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if pane.mode.isBookmarks {
@@ -461,6 +480,9 @@ struct PaneView: View {
                 }
                 .buttonStyle(.plain)
                 .help(error)
+            } else if pane.isConnecting {
+                Text("Connecting...")
+                    .foregroundStyle(.secondary)
             } else if pane.mode.isBookmarks {
                 Text("\(coordinator.bookmarks.count) items")
                     .foregroundStyle(.secondary)
@@ -486,4 +508,69 @@ struct PaneView: View {
         .padding(.vertical, 5)
         .background(.ultraThinMaterial)
     }
+}
+
+private struct PaneMouseActivationMonitor: NSViewRepresentable {
+    let onMouseDown: () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onMouseDown: onMouseDown)
+    }
+
+    func makeNSView(context: Context) -> MonitorView {
+        let view = MonitorView()
+        context.coordinator.hostView = view
+        context.coordinator.installMonitorIfNeeded()
+        return view
+    }
+
+    func updateNSView(_ nsView: MonitorView, context: Context) {
+        context.coordinator.onMouseDown = onMouseDown
+        context.coordinator.hostView = nsView
+        context.coordinator.installMonitorIfNeeded()
+    }
+
+    static func dismantleNSView(_ nsView: MonitorView, coordinator: Coordinator) {
+        coordinator.removeMonitor()
+    }
+
+    final class Coordinator {
+        var onMouseDown: () -> Void
+        weak var hostView: NSView?
+        private var monitor: Any?
+
+        init(onMouseDown: @escaping () -> Void) {
+            self.onMouseDown = onMouseDown
+        }
+
+        deinit {
+            removeMonitor()
+        }
+
+        func installMonitorIfNeeded() {
+            guard monitor == nil else { return }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
+                guard let self,
+                      let hostView = self.hostView,
+                      let window = hostView.window,
+                      event.window === window else {
+                    return event
+                }
+                let pointInView = hostView.convert(event.locationInWindow, from: nil)
+                if hostView.bounds.contains(pointInView) {
+                    self.onMouseDown()
+                }
+                return event
+            }
+        }
+
+        func removeMonitor() {
+            if let monitor {
+                NSEvent.removeMonitor(monitor)
+                self.monitor = nil
+            }
+        }
+    }
+
+    final class MonitorView: NSView {}
 }

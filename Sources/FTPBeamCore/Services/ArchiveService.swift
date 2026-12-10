@@ -87,11 +87,25 @@ public enum ArchiveService {
         guard !items.isEmpty else {
             throw ArchiveError.emptySelection
         }
+        let targetDirectory = commonDirectory(for: items, fallback: directory)
         let cleanArchiveName = archiveName.hasSuffix(".zip") ? archiveName : "\(archiveName).zip"
-        let quotedNames = items.map { shellQuoted($0.name) }.joined(separator: " ")
-        let command = "cd \(shellQuoted(directory)) && zip -r -q \(shellQuoted(cleanArchiveName)) \(quotedNames)"
+        let relativeTargets = items.map { relativePath(of: $0, from: targetDirectory) }
+        let quotedNames = relativeTargets.map { shellQuoted($0) }.joined(separator: " ")
+        let quotedDir = shellQuoted(targetDirectory)
+        let quotedArchive = shellQuoted(cleanArchiveName)
+
+        let command = """
+        cd \(quotedDir) && \
+        if command -v zip >/dev/null 2>&1; then \
+            zip -r -q \(quotedArchive) \(quotedNames); \
+        elif command -v python3 >/dev/null 2>&1; then \
+            python3 -m zipfile -c \(quotedArchive) \(quotedNames); \
+        else \
+            echo 'Neither zip nor python3 is installed on this server.' >&2; exit 127; \
+        fi
+        """
         _ = try await provider.executeCommand(command)
-        return RemotePathUtilities.joining(directory, cleanArchiveName)
+        return RemotePathUtilities.joining(targetDirectory, cleanArchiveName)
     }
 
     public static func extractRemote(
@@ -100,12 +114,22 @@ public enum ArchiveService {
         using provider: any RemoteCommandExecutable
     ) async throws {
         let lower = archive.name.lowercased()
-        let quotedDir = shellQuoted(directory)
-        let quotedName = shellQuoted(archive.name)
+        let targetDirectory = commonDirectory(for: [archive], fallback: directory)
+        let quotedDir = shellQuoted(targetDirectory)
+        let quotedName = shellQuoted(relativePath(of: archive, from: targetDirectory))
 
         let command: String
         if lower.hasSuffix(".zip") {
-            command = "cd \(quotedDir) && unzip -o -q \(quotedName)"
+            command = """
+            cd \(quotedDir) && \
+            if command -v unzip >/dev/null 2>&1; then \
+                unzip -o -q \(quotedName); \
+            elif command -v python3 >/dev/null 2>&1; then \
+                python3 -m zipfile -e \(quotedName) .; \
+            else \
+                echo 'Neither unzip nor python3 is installed on this server.' >&2; exit 127; \
+            fi
+            """
         } else if lower.hasSuffix(".tar.gz") || lower.hasSuffix(".tgz") {
             command = "cd \(quotedDir) && tar -xzf \(quotedName)"
         } else if lower.hasSuffix(".tar") {
@@ -115,6 +139,27 @@ public enum ArchiveService {
         }
 
         _ = try await provider.executeCommand(command)
+    }
+
+    private static func commonDirectory(for items: [FileItem], fallback: String) -> String {
+        let parents = Set(items.map { RemotePathUtilities.parent(of: $0.path) })
+        if parents.count == 1, let singleParent = parents.first, !singleParent.isEmpty {
+            return singleParent
+        }
+        return fallback.isEmpty ? "/" : fallback
+    }
+
+    private static func relativePath(of item: FileItem, from baseDirectory: String) -> String {
+        let normalizedBase = RemotePathUtilities.normalize(baseDirectory)
+        let normalizedItem = RemotePathUtilities.normalize(item.path)
+        let prefix = normalizedBase == "/" ? "/" : normalizedBase + "/"
+        if normalizedItem.hasPrefix(prefix) {
+            let rel = String(normalizedItem.dropFirst(prefix.count))
+            if !rel.isEmpty {
+                return rel
+            }
+        }
+        return item.name
     }
 
     private static func shellQuoted(_ value: String) -> String {
